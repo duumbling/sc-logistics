@@ -1,13 +1,14 @@
 {
   "name": "sc-logistics",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "test": "vitest run"
+    "test": "vitest run",
+    "prebuild": "node scripts/market-snapshot.mjs"
   },
   "dependencies": {
     "react": "18.3.1",
