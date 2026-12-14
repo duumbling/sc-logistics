@@ -3,7 +3,7 @@ export type Counts=Record<1|2|4,number>&Partial<Record<8|16|24|32,number>>;
 export type Location={id:string;name:string;system:string;region:string;kind:string};
 export type Contract={id:string;name:string;pay:number;color:string;lines:Line[]};
 export type Line={id:string;from:Location;to:Location;cargo:string;counts:Counts};
-export type Box={id:string;order:string;line:string;size:Size;cargo:string;to:Location;color:string};
+export type Box={id:string;order:string;line:string;size:Size;cargo:string;from?:Location;to:Location;color:string};
 export type Position={x:number;y:number;rot:boolean;locked:boolean;zone?:string;z?:number};
 export type State={orders:Contract[];positions:Record<string,Position>;delivered:string[];route:string[]};
 export type Grid={width:number;length:number;height:number;maxSize:number};
@@ -14,7 +14,7 @@ export function height(size:Size){return size>=8?2:1;}
 export const empty=():State=>({orders:[],positions:{},delivered:[],route:[]});
 export const uid=()=>globalThis.crypto?.randomUUID?.()??Math.random().toString(36).slice(2)+Date.now();
 export function dimensions(size:Size,rot=false):[number,number] {const p:[number,number]=size>=4?[2,size===4?2:size/4]:size===2?[1,2]:[1,1];return rot?[p[1],p[0]]:p;}
-export function boxes(s:State):Box[]{const done=new Set(s.delivered);return s.orders.flatMap(o=>o.lines.flatMap(l=>SIZES.flatMap(size=>Array.from({length:l.counts[size]??0},(_,i)=>({id:[o.id,l.id,size,i].join(':'),order:o.id,line:l.id,size,cargo:l.cargo,to:l.to,color:o.color}))))).filter(b=>!done.has(b.id));}
+export function boxes(s:State):Box[]{const done=new Set(s.delivered);return s.orders.flatMap(o=>o.lines.flatMap(l=>SIZES.flatMap(size=>Array.from({length:l.counts[size]??0},(_,i)=>({id:[o.id,l.id,size,i].join(':'),order:o.id,line:l.id,size,cargo:l.cargo,from:l.from,to:l.to,color:o.color}))))).filter(b=>!done.has(b.id));}
 export function fits(g:Grid,b:Box,p:Position,other:Record<string,Position>,all:Box[]):boolean{
  const [w,h]=dimensions(b.size,p.rot);
  if(b.size>g.maxSize||!Number.isInteger(p.x)||!Number.isInteger(p.y)||p.x<0||p.y<0||p.x+w>g.width||p.y+h>g.length)return false;
