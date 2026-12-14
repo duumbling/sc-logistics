@@ -46,6 +46,18 @@ export async function fetchMarket():Promise<Market>{
  for(const base of bases){try{const [p,t]=await Promise.all([json(base+'commodities_prices_all'),json(base+'terminals?type=commodity')]);return normalizeMarket(p,t);}catch{/* fallback */}}
  const snap=await json(new URL('market-snapshot.json',document.baseURI).href);return normalizeMarket(snap.prices,snap.terminals,snap.fetchedAt,'snapshot');
 }
+export async function fetchCommodityDetails(m:Market,commodityId:string):Promise<Market>{
+ if(!/^\d+$/.test(commodityId))throw Error('Неверный товар');
+ for(const base of ['https://api.uexcorp.uk/2.0/','https://api.uexcorp.space/2.0/']){
+  try{const response=await json(base+'commodities_prices?id_commodity='+encodeURIComponent(commodityId));const details=new Map<string,Raw>();
+   for(const r of rows(response)){if(id(r.id_commodity)===commodityId)details.set(id(r.id_terminal),r);}
+   const quotes=m.quotes.map(q=>{if(q.commodityId!==commodityId)return q;const r=details.get(q.terminalId);if(!r)return q;const sizes=sizeList(r.container_sizes);return {...q,sizes:sizes.length?sizes:q.sizes,version:str(r.game_version)||q.version};});
+   if(!quotes.some(q=>q.commodityId===commodityId&&q.sizes.length))throw Error('UEX не сообщил размеры');
+   return {...m,quotes};
+  }catch{/* try next host */}
+ }
+ throw Error('Размеры контейнеров не удалось уточнить через UEX.');
+}
 export function importMarket(v:unknown):Market{const x=v as {prices?:unknown;terminals?:unknown;fetchedAt?:string};if(x&&x.prices&&x.terminals)return normalizeMarket(x.prices,x.terminals,x.fetchedAt&&Number.isFinite(Date.parse(x.fetchedAt))?x.fetchedAt:new Date().toISOString(),'import');return {...validateMarket(v),source:'import'};}
 
 export type TradeFilter={budget:number;reserve:number;capacity:number;system:string;origin:string;destination:string;commodity:string;sameSystem:boolean;knownSizes:boolean;allowUnknownQuantity:boolean;maxAgeHours:number;sort:'profit'|'roi'|'margin';loading:'any'|'auto'|'manual'};
