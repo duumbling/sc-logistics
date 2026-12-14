@@ -1,0 +1,19 @@
+import {describe,it,expect} from 'vitest';
+import {boxes,empty,dimensions,height,TITAN,type Contract,type Counts,type State} from './model';
+import {SHIPS,findShip,packShip,fitsShip,moveShip,rotateShip,parseFleet,parseShipState,recommend,level,zoneId} from './fleet';
+const loc=(id:string)=>({id,name:id,system:'Stanton',region:'',kind:'Station'});
+const order=(id:string,counts:Counts):Contract=>({id,name:id,pay:50000,color:'#53b8ef',lines:[{id:'a',from:loc('origin'),to:loc(id),cargo:'Titanium',counts}]});
+const state=(...orders:Contract[]):State=>({...empty(),orders});
+const find=(name:string)=>SHIPS.find(s=>s.name===name)!;
+describe('Fleet and layered packing',()=>{
+ it('matches ship capacities and grid count',()=>{expect(SHIPS.map(s=>s.capacity)).toEqual([8,46,64,66,120,174,576,696]);expect(find('Caterpillar').zones).toHaveLength(14);expect(find('Freelancer MAX').zones).toHaveLength(3);});
+ it('has correct crate dimensions and volume for all seven sizes',()=>{for(const size of [1,2,4,8,16,24,32] as const){const [w,d]=dimensions(size);expect(w*d*height(size)).toBe(size);}});
+ it('packs two 32 SCU containers in separate C1 grids',()=>{const ship=find('C1 Spirit'),s=packShip(state(order('a',{1:0,2:0,4:0,32:2})),ship);expect(Object.keys(s.positions)).toHaveLength(2);expect(new Set(Object.values(s.positions).map(p=>p.zone)).size).toBe(2);});
+ it('fits a complete load of 696 one-SCU containers in a C2',()=>{const ship=find('C2 Hercules'),s=packShip(state(...Array.from({length:7},(_,i)=>order(String(i),{1:i===6?96:100,2:0,4:0}))),ship);const all=boxes(s);expect(Object.keys(s.positions)).toHaveLength(696);expect(all.every(b=>fitsShip(ship,b,s.positions[b.id],s.positions,all))).toBe(true);});
+ it('detects collisions on both vertical layers of a large box',()=>{const ship=find('C1 Spirit'),s=state(order('a',{1:1,2:0,4:0,8:1})),all=boxes(s),large=all.find(b=>b.size===8)!,small=all.find(b=>b.size===1)!;const pos={[large.id]:{x:0,y:0,z:0,zone:'left',rot:false,locked:false}};expect(moveShip(ship,small,0,0,'left',1,pos,all)).toBeNull();expect(moveShip(ship,small,0,0,'right',1,pos,all)).not.toBeNull();});
+ it('rejects large crates in small grids and outside height',()=>{const ship=find('Freelancer MAX'),s=state(order('a',{1:0,2:0,4:0,32:1})),[b]=boxes(s);expect(moveShip(ship,b,0,0,'mid-left',0,{},[b])).toBeNull();expect(moveShip(ship,b,0,0,'rear',2,{},[b])).toBeNull();});
+ it('preserves locked positions during repack',()=>{const ship=find('Freelancer MAX'),s=packShip(state(order('a',{1:0,2:0,4:0,16:1})),ship),[b]=boxes(s);s.positions[b.id].locked=true;const original={...s.positions[b.id]};const next=packShip({...s,orders:[...s.orders,order('b',{1:5,2:0,4:0,32:1})]},ship);expect(next.positions[b.id]).toEqual(original);});
+ it('keeps too-large cargo in the queue on Titan',()=>{const s=packShip(state(order('a',{1:1,2:0,4:0,32:1})),findShip(TITAN.id));expect(Object.keys(s.positions)).toHaveLength(1);expect(s.positions[boxes(s).find(b=>b.size===32)!.id]).toBeUndefined();});
+ it('migrates a legacy Titan position and independent manifests',()=>{const old=state(order('a',{1:1,2:0,4:0}));const id=boxes(old)[0].id;old.positions[id]={x:0,y:1,rot:false,locked:true};const titan=parseShipState(old,SHIPS[0]);expect(titan.positions[id]).toEqual({x:0,y:1,rot:false,locked:true,zone:'main',z:0});const c1=packShip(state(order('b',{1:0,2:0,4:0,32:1})),find('C1 Spirit'));const f=parseFleet({active:find('C1 Spirit').id,manifests:{[TITAN.id]:titan,[find('C1 Spirit').id]:c1}});expect(f.manifests[TITAN.id].orders[0].id).toBe('a');expect(f.manifests[find('C1 Spirit').id].orders[0].id).toBe('b');});
+ it('recommends by actual fit, not only total SCU',()=>{expect(recommend(state(order('a',{1:0,2:0,4:0,32:1})))?.name).toBe('C1 Spirit');expect(recommend(state(order('a',{1:0,2:0,4:0,32:2})))?.name).toBe('C1 Spirit');});
+});
