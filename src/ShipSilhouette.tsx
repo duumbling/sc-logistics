@@ -1,3 +1,4 @@
+import {matchesCargo} from './operations';
 import {useId} from 'react';
 import {HULLS} from './hulls';
 import {Ship,zoneId,level} from './fleet';
@@ -19,7 +20,7 @@ export default function ShipSilhouette({ship,zone,layer=0,all=NO_BOXES,positions
   return <g key={r.id} className={'hull-zone '+(current?'current':'')} role="button" tabIndex={0} aria-pressed={current} aria-label={g.name+' · '+used+' / '+cap+' SCU'} onClick={()=>onZone?.(r.id)} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();onZone?.(r.id);}}}>
    <title>{g.name} · {used}/{cap} SCU</title>
    <rect className="hull-zone-base" x={r.x} y={r.y} width={r.w} height={r.h} rx="1.5"/>
-   {visible.map(b=>{const p=positions[b.id],[w,h]=dimensions(b.size,p.rot),cw=r.w/g.width,ch=r.h/g.length;return <rect key={b.id} x={r.x+p.x*cw+.35} y={r.y+p.y*ch+.35} width={Math.max(.1,w*cw-.7)} height={Math.max(.1,h*ch-.7)} rx=".5" fill={b.color} opacity={active==='all'||active===b.order? .85:.2} pointerEvents="none"/>;})}
+   {visible.map(b=>{const p=positions[b.id],[w,h]=dimensions(b.size,p.rot),cw=r.w/g.width,ch=r.h/g.length;return <rect key={b.id} x={r.x+p.x*cw+.35} y={r.y+p.y*ch+.35} width={Math.max(.1,w*cw-.7)} height={Math.max(.1,h*ch-.7)} rx=".5" fill={b.color} opacity={matchesCargo(b,active)? .85:.2} pointerEvents="none"/>;})}
    <rect className="hull-zone-outline" x={r.x} y={r.y} width={r.w} height={r.h} rx="1.5" fill="none"/>
   </g>;
  })}
