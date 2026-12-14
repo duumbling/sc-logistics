@@ -1,3 +1,4 @@
+import {matchesCargo} from './operations';
 import {useEffect,useRef} from 'react';
 import * as THREE from 'three';
 import {SVGLoader} from 'three/addons/loaders/SVGLoader.js';
@@ -57,7 +58,7 @@ export default function Scene({ship,zone,showHull,boxes,positions,active,selecte
  },[ship]);
  useEffect(()=>{const w=world.current;if(!w)return;w.hull.visible=showHull;for(const [id,bay] of w.zoneGroups)bay.visible=zone==='all'||zone===id;w.render();},[ship,zone,showHull]);
  useEffect(()=>{const w=world.current;if(!w)return;for(const obj of [...w.group.children]){obj.traverse(o=>{if(o instanceof THREE.Mesh||o instanceof THREE.Line){o.geometry.dispose();const mats=Array.isArray(o.material)?o.material:[o.material];mats.forEach(m=>m.dispose());}});w.group.remove(obj);}
- for(const b of boxes){const p=positions[b.id];if(!p)continue;const id=zoneId(p,ship);if(zone!=='all'&&zone!==id)continue;const origin=w.origins.get(id);if(!origin)continue;const [dx,dz]=dimensions(b.size,p.rot),h=height(b.size);const dim=active!=='all'&&active!==b.order;const color=new THREE.Color(b.color).multiplyScalar(dim?.22:.8);const geometry=new THREE.BoxGeometry(dx-.06,h-.08,dz-.06);const m=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({color,roughness:.65}));m.position.set(origin.x+p.x+dx/2,level(p)+h/2,origin.z+p.y+dz/2);m.userData.id=b.id;
+ for(const b of boxes){const p=positions[b.id];if(!p)continue;const id=zoneId(p,ship);if(zone!=='all'&&zone!==id)continue;const origin=w.origins.get(id);if(!origin)continue;const [dx,dz]=dimensions(b.size,p.rot),h=height(b.size);const dim=!matchesCargo(b,active);const color=new THREE.Color(b.color).multiplyScalar(dim?.22:.8);const geometry=new THREE.BoxGeometry(dx-.06,h-.08,dz-.06);const m=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({color,roughness:.65}));m.position.set(origin.x+p.x+dx/2,level(p)+h/2,origin.z+p.y+dz/2);m.userData.id=b.id;
  const edges=new THREE.LineSegments(new THREE.EdgesGeometry(geometry),new THREE.LineBasicMaterial({color:selected===b.id?0xffffff:dim?0x32404a:b.color}));m.add(edges);w.group.add(m);}
  w.render();
  },[ship,zone,boxes,positions,active,selected]);
