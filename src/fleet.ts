@@ -1,3 +1,4 @@
+import {History,parseHistory} from './history';
 import {Box,Position,State,Size,Grid,boxes,dimensions,height,normalizeRoute,parseState,stops,empty,pack,TITAN} from './model';
 export type Zone=Grid&{id:string;name:string};
 export type Ship={id:string;name:string;manufacturer:string;zones:Zone[];capacity:number;source:string};
@@ -66,7 +67,7 @@ export function parseShipState(v:unknown,ship:Ship):State{
  for(const b of all){const p=s.positions[b.id];if(!p)continue;if(typeof p.locked!=='boolean'||typeof p.rot!=='boolean'||!fitsShip(ship,b,p,positions,all))throw Error('Недопустимая раскладка корабля '+ship.name);positions[b.id]={...p,zone:zoneId(p,ship),z:level(p)};}
  return {...s,positions};
 }
-export type Fleet={active:string;manifests:Record<string,State>};
+export type Fleet={active:string;manifests:Record<string,State>;history?:History};
 export function getFleet():Fleet{
  try{const raw=localStorage.getItem('sc-logistics.fleet.v2');if(raw)return parseFleet(JSON.parse(raw));}catch{}
  try{const old=JSON.parse(localStorage.getItem('sc-logistics.v1')||'null');return {active:TITAN.id,manifests:{[TITAN.id]:parseShipState(old,SHIPS[0])}};}catch{return {active:TITAN.id,manifests:{[TITAN.id]:empty()}};}
@@ -74,7 +75,7 @@ export function getFleet():Fleet{
 export function parseFleet(v:unknown):Fleet{
  const f=v as Fleet;if(!f||typeof f.active!=='string'||!SHIPS.some(s=>s.id===f.active)||!f.manifests||typeof f.manifests!=='object')throw Error('Неверный формат флота');
  const manifests:Record<string,State>={};for(const ship of SHIPS){if(f.manifests[ship.id])manifests[ship.id]=parseShipState(f.manifests[ship.id],ship);}
- return {active:f.active,manifests};
+ return {active:f.active,manifests,history:parseHistory(f.history??[])};
 }
 export function recommend(state:State):Ship|null{const bs=boxes(state),total=bs.reduce((n,b)=>n+b.size,0);if(!total)return null;
  for(const ship of [...SHIPS].sort((a,b)=>a.capacity-b.capacity)){if(ship.capacity<total)continue;const result=packShip({...state,positions:{}},ship);if(Object.keys(result.positions).length===bs.length)return ship;}return null;
