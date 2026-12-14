@@ -9,7 +9,7 @@ export const deliveredSCU=(e:HistoryEvent)=>e.deliveries.reduce((n,r)=>n+r.size*
 export const earned=(e:HistoryEvent)=>e.completed.reduce((n,c)=>n+c.pay,0);
 
 /** Call only after a user-confirmed delivery, never after moving or repacking. */
-export function deliveryEvent(before:State,after:State,ship:Pick<Ship,'id'|'name'>,at=new Date().toISOString(),id=uid()):HistoryEvent|null{
+export function deliveryEvent(before:State,after:State,ship:Pick<Ship,'id'|'name'>,at=new Date().toISOString(),id:string=uid()):HistoryEvent|null{
  const remaining=new Set(boxes(after).map(b=>b.id));
  const contracts=new Map(before.orders.map(o=>[o.id,o]));
  const remainingOrders=new Set(after.orders.map(o=>o.id));
