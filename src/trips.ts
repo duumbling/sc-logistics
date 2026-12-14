@@ -14,22 +14,18 @@ const from=(b:Box)=>b.from??b.to;
  * All containers of a trip fit together; this conservative approach never assumes
  * a delivery will free capacity before a later pickup. No invented distances. */
 export function planVisits(bs:Box[],start?:Location,preferred:string[]=[]):Visit[]{
- const waiting=new Map(bs.map(b=>[b.id,b])),onboard=new Map<string,Box>(),result:Visit[]=[];
- let previous=start;
- const rank=(id:string)=>{const i=preferred.indexOf(id);return i<0?preferred.length:i;};
+ const waiting=new Map<string,Box[]>(),onboard=new Map<string,Box[]>(),result:Visit[]=[];
+ const locations=new Map<string,Location>();
+ for(const b of bs){const l=from(b);locations.set(l.id,l);locations.set(b.to.id,b.to);const group=waiting.get(l.id)??[];group.push(b);waiting.set(l.id,group);}
+ let previous=start,load=0;
+ const ranks=new Map(preferred.map((id,i)=>[id,i]));
  while(waiting.size||onboard.size){
-  const options=new Map<string,Location>();
-  for(const b of waiting.values())options.set(from(b).id,from(b));
-  for(const b of onboard.values())options.set(b.to.id,b.to);
-  const candidates=[...options.values()].map(l=>{
-   const collect=[...waiting.values()].filter(b=>from(b).id===l.id),drop=[...onboard.values()].filter(b=>b.to.id===l.id);
-   // Region/system proximity is categorical, not a physical distance.
-   return {l,collect,drop,cost:locality(previous,l),rank:rank(l.id)};
-  }).sort((a,b)=>a.cost-b.cost||Number(b.drop.length>0)-Number(a.drop.length>0)||(b.collect.length+b.drop.length)-(a.collect.length+a.drop.length)||a.rank-b.rank||a.l.name.localeCompare(b.l.name)||a.l.id.localeCompare(b.l.id));
+  const options=[...new Set([...waiting.keys(),...onboard.keys()])];
+  const candidates=options.map(id=>({l:locations.get(id)!,collect:waiting.get(id)??[],drop:onboard.get(id)??[],cost:locality(previous,locations.get(id)!),rank:ranks.get(id)??preferred.length})).sort((a,b)=>a.cost-b.cost||Number(b.drop.length>0)-Number(a.drop.length>0)||(b.collect.length+b.drop.length)-(a.collect.length+a.drop.length)||a.rank-b.rank||a.l.name.localeCompare(b.l.name)||a.l.id.localeCompare(b.l.id));
   const {l,collect,drop}=candidates[0];
-  for(const b of drop)onboard.delete(b.id);
-  for(const b of collect){waiting.delete(b.id);if(b.to.id===l.id)drop.push(b);else onboard.set(b.id,b);}
-  result.push({location:l,pickup:collect,dropoff:drop,onboard:volume([...onboard.values()])});previous=l;
+  const delivered=[...drop];onboard.delete(l.id);waiting.delete(l.id);load-=volume(drop);
+  for(const b of collect){if(b.to.id===l.id)delivered.push(b);else{const group=onboard.get(b.to.id)??[];group.push(b);onboard.set(b.to.id,group);load+=b.size;}}
+  result.push({location:l,pickup:collect,dropoff:delivered,onboard:load});previous=l;
  }
  return result;
 }
@@ -83,7 +79,7 @@ export function planTrips(s:State,ship:Ship,mode:Strategy|'auto'='auto',start?:L
 export function canApplyTrip(s:State,trip:Trip):boolean{
  const all=boxes(s),ids=new Set(all.map(b=>b.id));
  if(!trip.boxes.length||!trip.boxes.every(b=>ids.has(b.id)))return false;
- return Object.entries(s.positions).every(([id,p])=>!p.locked||!!trip.positions[id]&&JSON.stringify(p)===JSON.stringify(trip.positions[id]));
+ return Object.entries(s.positions).every(([id,p])=>!p.locked||!!trip.positions[id]&&p.x===trip.positions[id].x&&p.y===trip.positions[id].y&&(p.z??0)===(trip.positions[id].z??0)&&(p.zone??'main')===(trip.positions[id].zone??'main')&&p.rot===trip.positions[id].rot&&trip.positions[id].locked);
 }
 export function applyTrip(s:State,ship:Ship,trip:Trip):State{
  if(!canApplyTrip(s,trip))throw Error('Рейс несовместим с текущими зафиксированными контейнерами.');
