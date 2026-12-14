@@ -45,3 +45,24 @@ export function parseState(v:unknown):State{
  const all=boxes(s);const positions:Record<string,Position>={};for(const b of all){const p=s.positions[b.id];if(p){if(typeof p.rot!=='boolean'||typeof p.locked!=='boolean'||!fits(TITAN.grid,b,p,positions,all))throw Error('Недопустимая раскладка');positions[b.id]=p;}}
  return normalizeRoute({...s,positions});
 }
+
+/** Snap the grabbed point to the nearest grid anchor without shifting the box under the pointer. */
+export function dragAnchor(clientX:number,clientY:number,left:number,top:number,pitchX:number,pitchY:number,grabX:number,grabY:number):{x:number;y:number}{
+ return {x:Math.round((clientX-left-grabX)/pitchX),y:Math.round((clientY-top-grabY)/pitchY)};
+}
+export function moveTarget(g:Grid,b:Box,x:number,y:number,positions:Record<string,Position>,all:Box[]):Position|null{
+ const old=positions[b.id];if(old?.locked)return null;
+ const p={x,y,rot:old?.rot??false,locked:false};
+ return fits(g,b,p,positions,all)?p:null;
+}
+/** Rotate in place, or use the nearest overlapping legal anchor when at the edge. */
+export function rotationTarget(g:Grid,b:Box,positions:Record<string,Position>,all:Box[]):Position|null{
+ const old=positions[b.id];if(!old||old.locked||b.size!==2)return null;
+ const [ow,oh]=dimensions(b.size,old.rot),[w,h]=dimensions(b.size,!old.rot);
+ const candidates:Position[]=[];
+ for(let y=old.y-h+1;y<old.y+oh;y++)for(let x=old.x-w+1;x<old.x+ow;x++){
+  const p={...old,x,y,rot:!old.rot};if(fits(g,b,p,positions,all))candidates.push(p);
+ }
+ candidates.sort((a,b)=>Math.abs(a.x-old.x)+Math.abs(a.y-old.y)-Math.abs(b.x-old.x)-Math.abs(b.y-old.y));
+ return candidates[0]??null;
+}
