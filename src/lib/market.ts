@@ -1,0 +1,6 @@
+export type Price={name:string;price:number;terminal:string;updated:number;kind:'raw'|'refined'};
+const bases=['https://api.uexcorp.uk/2.0/','https://api.uexcorp.space/2.0/'];
+async function get(path:string){let last:unknown;for(const base of bases){try{const r=await fetch(base+path,{signal:AbortSignal.timeout(15000)});if(!r.ok)throw Error('HTTP '+r.status);const j=await r.json();if(!Array.isArray(j.data))throw Error('Неожиданный формат UEX');return j.data;}catch(e){last=e;}}throw last instanceof Error?last:Error('UEX недоступен');}
+const clean=(s:string)=>s.toLowerCase().replace(/[^a-z0-9]/g,'');
+export async function fetchPrices():Promise<Price[]>{const [raw,refined]=await Promise.all([get('commodities_raw_prices_all'),get('commodities_prices_all')]);const rows:Price[]=[];for(const [data,kind] of [[raw,'raw'],[refined,'refined']] as const){for(const x of data){const p=Number(x.price_sell);if(!Number.isFinite(p)||p<=0)continue;rows.push({name:String(x.commodity_name??''),price:p,terminal:String(x.terminal_name??''),updated:Number(x.date_modified??x.date_added??0),kind});}}return rows;}
+export function bestPrices(prices:Price[]){const result=new Map<string,Price>();for(const p of prices){const k=clean(p.name),old=result.get(k);if(!old||p.price>old.price)result.set(k,p);}return result;}
