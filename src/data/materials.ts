@@ -15,4 +15,4 @@ export const materials:Material[]=[
 {name:'Iron',rs:4270},{name:'Aluminum',rs:4285},{name:'Ice',rs:4300}
 ];
 export const tiers=['F','E','D','C','B','A','S','Perfect'];
-export function identifyRS(value:number){return materials.flatMap(m=>Array.from({length:7},(_,i)=>({material:m,count:i+1,expected:m.rs*(i+1),delta:Math.abs(value-m.rs*(i+1))}))).filter(x=>x.delta<=Math.max(3,x.expected*.002)).sort((a,b)=>a.delta-b.delta);}
+export function identifyRS(value:number){return materials.flatMap(m=>Array.from({length:10},(_,i)=>({material:m,count:i+1,expected:m.rs*(i+1),delta:Math.abs(value-m.rs*(i+1))}))).sort((a,b)=>a.delta-b.delta).slice(0,5);}
