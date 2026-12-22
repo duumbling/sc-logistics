@@ -269,40 +269,64 @@ function plate(z,y,angle){
  mesh(p,new T.PlaneGeometry(.52,.112),mat(0xffffff,.34,.16,{map}),0,0,.014)
  for(let s of sides)cyl(p,alloy,.249*s,0,.016,.005,.006,'z',6)
 }
-plate(-3.048,.731,pi);plate(3.553,.674,0)
-// Curved, swept front clip. Each row describes height, width, centre and corner depth.
-function fascia(m,rows){
- return sheet(car,m,64,rows.length-1,(u,t)=>{
- let [y,w,z,b]=rows[Math.round(t*(rows.length-1))],x=u*2-1
- return [w*x,y,z+b*(.38*x*x+.62*Math.pow(x,8))]
- })
+// Planar and curved automotive trim
+function panelShape(p,m,points,z,depth=.009,bevel=.004){
+ const shape=new T.Shape(points.map(([x,y])=>new T.Vector2(x,y)))
+ return mesh(p,new T.ExtrudeGeometry(shape,{depth,bevelEnabled:true,bevelSegments:4,bevelSize:bevel,bevelThickness:bevel}),m,0,0,z)
 }
-fascia(satin,[[.339,.88,-2.889,.42],[.36,.96,-2.97,.44],[.391,.992,-3.012,.47],[.445,1,-3.022,.49],[.642,1.008,-3.032,.5],[.69,1.01,-3.045,.52],[.794,1.006,-3.041,.51],[.818,1,-3.02,.45],[.838,.992,-2.995,.42]])
-fascia(enamel,[[.839,.994,-2.994,.42],[.862,1.002,-3.005,.42],[.94,.991,-2.98,.4],[1.12,.982,-2.91,.37],[1.252,.976,-2.86,.34],[1.28,.97,-2.85,.31]])
+function ellipse(p,m,x,y,z,w,h,d){
+ const o=mesh(p,new T.SphereGeometry(1,28,18),m,x,y,z);o.scale.set(w,h,d);return o
+}
+function emblem(p,y,z,scale,angle){
+ const b=group(p,0,y,z);b.rotation.y=angle;b.scale.setScalar(scale)
+ let polygon=[[-.055,.052],[.055,.052],[.07,.024],[.044,-.055],[0,-.071],[-.044,-.055],[-.07,.024]]
+ panelShape(b,bright,polygon,0,.009,.006)
+ panelShape(b,seal,polygon.map(([x,y])=>[x*.89,y*.89]),.012,.003,.003)
+ for(let s of sides)bar(b,bright,[s*.04,-.017,.02],[0,.023,.02],.006)
+}
+const bumper=mat(0x303337,.64,.04),slat=mat(0x202327,.34,.29)
+function sweep(x){return .127*x*x+.283*x**10}
+function frontZ(y,x){return -3.015+sweep(x)+.091*Math.max(0,y-.79)+.054*Math.max(0,.49-y)}
+let face=(u,t)=>{
+ const x=(u*2-1)*(.999-.045*Math.pow(1-t,14)),y=.343+(.83+.093*x*x)*t
+ return [x,y,frontZ(y,x)+.04*Math.pow(1-t,18)]
+}
+sheet(car,bumper,84,38,face)
 let bonnet=(u,t)=>{
- let x=2*u-1,q=Math.abs(x)
- return [x*(.97-.018*t),1.28+.164*t+.034*Math.sin(t*pi)+.019*(1-x*x)+.023*Math.exp(-((q-.73)**2)*185)*(.35+t*.65),-2.85+.451*t+(.31-.263*t)*(.38*x*x+.62*x**8)]
+ let x=u*2-1,q=Math.abs(x)
+ return [x*(.974-.022*t),1.179+.26*t+.033*Math.sin(pi*t)+.014*(1-x*x)+.118*q**6*(1-t)+.014*Math.exp(-((q-.682)**2)*330),-2.972+.573*t+sweep(x)*(.983-.87*t)]
 }
-for(let edge of [0,1]){
- sheet(car,enamel,24,5,(u,t)=>{
- let [x,y,z]=bonnet(edge,u)
- return [x+(edge?1:-1)*.025*t,y*(1-t)+1.259*t,z]
+sheet(car,enamel,80,25,bonnet);trim(car,seal,bonnet,.0035)
+sheet(car,bumper,72,8,(u,t)=>{
+ let a=face(u,1),b=bonnet(u,0)
+ return a.map((v,i)=>v+(b[i]-v)*t)
+})
+for(let s of sides){
+ let edge=s>0?1:0
+ sheet(car,bumper,12,22,(u,t)=>{
+ let a=face(edge,t),z=-2.54
+ return [a[0]*(1-u)+s*.984*u,a[1],a[2]*(1-u)+z*u]
  })
+ sheet(car,enamel,16,14,(u,t)=>{
+ let [x,y,z]=bonnet(edge,u)
+ return [x*(1-t)+s*.986*t,y*(1-t)+1.252*t,z]
+ })
+ line(car,seal,Array.from({length:20},(_,i)=>bonnet(.5+s*(.325+.053*i/19),i/19)),.0025)
 }
-sheet(car,enamel,64,22,bonnet);trim(car,seal,bonnet,.004)
-let grille=(u,t)=>{let x=2*u-1;return [x*(.43+.164*t-.043*t*t),.868+.405*t+.02*x*x,-3.036+.157*t+.04*x*x]}
-sheet(car,seal,32,14,grille);trim(car,bright,grille,.012)
-for(let i=1;i<8;i++){
- let fn=u=>{let a=grille(u,i/8);a[2]-=.009;return a}
- line(car,i==6?bright:satin,Array.from({length:19},(_,j)=>fn(j/18)),i==6?.014:.011)
+let grille=(u,t)=>{
+ let x=(u*2-1)*(.408+.196*t-.013*t*t),y=.433+.752*t
+ return [x,y,frontZ(y,x)-.018]
 }
-for(let j=-13;j<=13;j++)bar(car,black,grille(.5+j/28,.03),grille(.5+j/28,.97),.005)
-let crest=group(car,0,1.116,-2.993);crest.rotation.x=.34
-cyl(crest,bright,0,0,0,.087,.033,'z',60);cyl(crest,0x1d2c37,0,0,-.019,.076,.011,'z')
-for(let s of sides)bar(crest,bright,[s*.059,-.023,-.026],[0,.034,-.026],.011)
-box(car,seal,0,.526,-3.016,1.062,.204,.062,.03)
-for(let i=0;i<4;i++)box(car,satin,0,.458+i*.046,-3.051,1.016,.016,.021,.006)
-box(car,grey,0,.375,-2.993,1.28,.035,.086,.014)
+sheet(car,black,44,12,grille);trim(car,slat,grille,.023)
+for(let t of [.058,.126,.204,.437,.513,.631,.755,.882,.991]){
+ let path=Array.from({length:25},(_,j)=>{let [x,y,z]=grille(j/24,t);return [x,y,z-.018]})
+ line(car,slat,path,.015)
+ if(t>.55)line(car,alloy,path.map(([x,y,z])=>[x,y+.01,z-.009]),.0028)
+}
+for(let j=-9;j<=9;j++)bar(car,slat,grille(.5+j/20,0),grille(.5+j/20,1),.005)
+box(car,seal,0,.674,-3.05,.72,.161,.048,.022)
+plate(-3.083,.674,pi);plate(3.553,.674,0)
+emblem(car,1.022,-3.057,1,pi)
 box(car,dark,0,1.417,-2.16,1.83,.038,.44,.014)
 let windshield=(u,t)=>{let x=2*u-1;return [x*(.94-.043*t),1.423+t*.777+.023*x*x*(1-2*t),-2.431+.403*t+.068*x*x-.018*Math.sin(pi*t)]}
 let win=sheet(car,glass,48,20,windshield);win.castShadow=false;win.material.opacity=.52
@@ -317,26 +341,32 @@ for(let s of sides){
  let pivot=s*.437+.149
  bar(car,black,[pivot,1.435,-2.457],[pivot-.333,1.477,-2.463],.009)
  line(car,black,[[pivot-.609,1.467,-2.452],[pivot-.313,1.48,-2.458],[pivot-.005,1.5,-2.432]],.011)
- // Wrapped headlight housing, projector, reflector, light guide and outer cover.
- let light=group(car,.734*s,1.094,-2.773);light.rotation.order='YXZ';light.rotation.y=-s*.47;light.rotation.x=.346
- box(light,enamel,0,-.009,.067,.484,.338,.195,.065)
- box(light,seal,0,0,.026,.467,.305,.155,.05)
- box(light,bright,0,0,-.046,.452,.287,.065,.031)
- box(light,satin,0,0,-.077,.422,.254,.026,.013)
- for(let j of [-1,1]){
- let a=j*s*.092,b=j*.018+.013,r=j>0?.086:.072
- cyl(light,bright,a,b,-.092,r,.025,'z',48)
- ring(light,alloy,a,b,-.11,r*.86,.011)
- cyl(light,0x223342,a,b,-.108,r*.68,.019,'z')
- ring(light,bright,a,b,-.122,r*.55,.005)
- let bulb=mesh(light,new T.SphereGeometry(r*.49,32,16),lamp,a,b,-.122);bulb.scale.z=.53
+ // Swept lens with an upper indicator and faceted reflector.
+ let light=group(car,.782*s,1.067,-2.881)
+ light.rotation.order='YXZ';light.rotation.y=-s*.465;light.rotation.x=.114
+ let contour=[[-.19,-.158],[-.148,.008],[-.103,.104],[-.045,.16],[.09,.212],[.155,.218],[.18,.189],[.186,-.085],[.143,-.115]].map(([x,y])=>[x*s,y])
+ panelShape(light,seal,contour,-.025,.121,.011)
+ panelShape(light,alloy,contour.map(([x,y])=>[x*.948,y*.94]),-.032,.008,.006)
+ for(let [x,y,r] of [[.056,.016,.093],[-.091,-.064,.051]]){
+  let a=x*s
+  cyl(light,bright,a,y,-.041,r,.018,'z',56)
+  ring(light,satin,a,y,-.052,r,.004)
+  ring(light,bright,a,y,-.057,r*.71,.009)
+  cyl(light,grey,a,y,-.059,r*.54,.008,'z')
+  ellipse(light,lamp,a,y,-.061,r*.43,r*.43,.018)
+  for(let i=0;i<18;i++){
+   let t=i*pi/9
+   bar(light,alloy,[a+r*.76*Math.cos(t),y+r*.76*Math.sin(t),-.054],[a+r*.965*Math.cos(t),y+r*.965*Math.sin(t),-.054],.0017)
+  }
  }
- line(light,lamp,[[-s*.184,-.065,-.124],[-s*.158,-.097,-.124],[s*.132,-.093,-.124],[s*.187,-.055,-.124]],.009)
- box(light,yellow,s*.191,.022,-.102,.021,.14,.026,.01)
- box(light,lens,0,0,-.112,.439,.271,.068,.033).castShadow=false
- let fog=group(car,s*.742,.546,-2.901);fog.rotation.y=-s*.41
- box(fog,seal,0,0,0,.286,.171,.089,.043)
- cyl(fog,bright,0,0,-.051,.059,.03,'z');cyl(fog,lamp,0,0,-.068,.046,.017,'z')
+ ellipse(light,yellow,s*.101,.15,-.046,.048,.031,.011)
+ for(let j=0;j<7;j++)bar(light,bright,[s*(.047+j*.017),.12,-.061],[s*(.049+j*.017),.18,-.061],.0018)
+ panelShape(light,lens,contour,-.084,.055,.006).castShadow=false
+ let fog=group(car,s*.767,.573,-2.92);fog.rotation.y=-s*.353
+ panelShape(fog,seal,[[-.128,-.074],[-.104,.039],[-.067,.082],[.103,.105],[.109,-.065]].map(([x,y])=>[s*x,y]),-.028,.068,.015)
+ ring(fog,grey,0,0,-.043,.056,.009)
+ cyl(fog,bright,0,0,-.043,.049,.016,'z')
+ ellipse(fog,lamp,0,0,-.055,.038,.038,.012)
  // Front wing and relief above wheel opening
  sheet(car,enamel,30,12,(u,t)=>{
  let z=-2.557+u*.36,y=.397+Math.sqrt(Math.max(0,.456**2-(z+2.092)**2))
@@ -364,7 +394,7 @@ for(let s of sides){
  box(d,dark,s*.288,1.65,.074,.23,.47,.105,.048)
  let target=new T.WebGLRenderTarget(192,384)
  let mirror=mesh(d,new T.PlaneGeometry(.193,.414),new T.MeshBasicMaterial({map:target.texture}),s*.288,1.65,.14)
- mirror.rotation.y=-s*.28;mirror.position.z=.164
+ mirror.rotation.y=-s*.19;mirror.position.z=.145
  target.texture.repeat.x=-1;target.texture.offset.x=1
  let cam=new T.PerspectiveCamera(67,.5,.06,88);cam.rotation.y=pi+s*.18
  put(d,cam,s*.288,1.65,.17);mirrors.push({target,cam,mirror})
@@ -378,24 +408,92 @@ for(let s of sides){
  box(seat,dark,0,1.86,.267,.33,.23,.142,.069)
  for(let j of sides)box(seat,dark,j*.224,1.39,.18,.087,.6,.129,.04).rotation.x=.12
 }
-box(car,dark,0,1.26,-2.134,1.84,.388,.445,.072)
-box(car,black,-.5,1.478,-2.028,.511,.237,.25,.083)
-let needles=[]
-for(let x of [-.637,-.373]){
- cyl(car,seal,x,1.509,-1.9,.097,.02,'z')
- let map=texture(256,256,c=>{c.fillStyle='#101417';c.fillRect(0,0,256,256);c.translate(128,128);c.fillStyle='white';c.font='bold 18px Arial';c.textAlign='center';for(let j=0;j<=40;j++){let a=2.3+j*.12;c.save();c.rotate(a);c.fillRect(98,0,j%4?9:19,3);c.restore();if(!(j%4))c.fillText(j*(x<-.5?.125:5),80*Math.cos(a),80*Math.sin(a)+6)}c.font="15px Arial";c.fillStyle="#a5b3b9";c.fillText(x<-.5?"x1000":"км/ч",0,46)})
- mesh(car,new T.CircleGeometry(.09,56),new T.MeshBasicMaterial({map}),x,1.509,-1.88)
- let needle=group(car,x,1.509,-1.875);box(needle,0xff3610,.035,0,0,.086,.004,.003);needles.push(needle)
+// Moulded fascia and inset instrument binnacle. Cockpit axes remain in truck space.
+const dash=mat(0x36393b,.75),cap=mat(0x45484b,.72),trimGrey=mat(0x717579,.49,.32),footwell=mat(0x121417,.93)
+box(car,footwell,0,1.072,-2.156,1.82,.52,.248,.08)
+box(car,footwell,0,.849,-1.618,1.852,.026,1.286,.011)
+box(car,dash,0,1.278,-2.143,1.866,.386,.333,.079)
+box(car,cap,0,1.442,-2.174,1.864,.095,.395,.046)
+box(car,seal,0,1.458,-2.301,1.59,.05,.083,.019)
+for(let s of sides){
+ let x=.816*s
+ cyl(car,seal,x,1.49,-2.126,.065,.005);let lip=ring(car,trimGrey,x,1.492,-2.126,.065,.0025);lip.rotation.x=pi/2
+ for(let j=0;j<16;j++)box(car,black,s*(.314+j*.021),1.491,-2.271,.01,.004,.046,.001)
+ box(car,cap,x,1.283,-1.974,.174,.379,.135,.056)
+ box(car,seal,x,1.242,-1.903,.142,.069,.021,.01)
+ box(car,dash,x,1.244,-1.894,.135,.062,.015,.007)
+ for(let j of [-1,0,1]){
+  cyl(car,seal,x+.041*j,1.244,-1.88,.018,.02,'z')
+  box(car,steel,x+.041*j,1.255,-1.867,.003,.009,.003)
+ }
+ cyl(car,seal,x,1.146,-1.917,.057,.037,'z')
+ ring(car,satin,x,1.146,-1.901,.058,.005)
+ let door=doors[s>0?1:0]
+ box(door,dash,-s*.077,1.158,.623,.074,.425,1.028,.036)
+ box(door,satin,-s*.099,1.339,.619,.073,.083,1.061,.026)
+ box(door,seal,-s*.144,1.291,.39,.037,.083,.192,.017)
+ box(door,alloy,-s*.165,1.3,.384,.016,.024,.139,.008).rotation.x=.1
+ box(door,cap,-s*.139,1.191,.659,.132,.093,.592,.038)
+ box(door,seal,-s*.155,1.238,.527,.084,.013,.194,.006)
+ for(let j of [-1,1])box(door,grey,-s*.155+j*.019,1.248,.494,.032,.016,.057,.006).rotation.x=.14
+ box(door,black,-s*.15,1.237,.762,.066,.005,.173,.002)
+ cyl(door,satin,-s*.124,1.037,.317,.09,.024,'x')
+ for(let j=-5;j<=5;j++)box(door,black,-s*.137,1.037+j*.012,.317,.004,.005,2*Math.sqrt(.076**2-(j*.012)**2))
+ bar(car,cap,[s*.851,1.453,-2.32],[s*.856,2.179,-1.944],.054)
+ bar(car,seal,[s*.814,1.45,-2.313],[s*.825,2.158,-1.96],.01)
 }
-box(car,black,0,1.268,-1.91,.235,.35,.095,.03)
-label(car,'FM  101.4',0,1.345,-1.86,.197,.085,0,'#102630','#71dbfa')
-
-bar(car,dark,[0,.82,-1.72],[0,1.17,-1.59],.021);cyl(car,black,0,1.18,-1.59,.046,.071)
-for(let x of [-.67,-.51,-.381])box(car,black,x,.901,-1.959,.072,.097,.035).rotation.x=-.3
-let steering=group(car,-.505,1.285,-1.795);steering.rotation.x=-.39
-bar(car,grey,[-.505,1.285,-1.795],[-.505,1.27,-1.99],.052)
-let rim=group(steering);ring(rim,black,0,0,0,.199,.019)
-box(rim,dark,0,0,0,.183,.127,.069,.03);box(rim,grey,0,0,0,.39,.048,.03,.013);box(rim,grey,0,-.116,0,.058,.159,.029)
+// Continuous hood over a recessed cluster with a narrow rolled edge.
+let cluster=group(car,-.505,1.491,-1.976)
+box(cluster,seal,0,0,0,.446,.212,.048,.024)
+let archPath=[[-.226,-.072],[-.224,.01],[-.192,.076],[-.119,.116],[0,.126],[.119,.116],[.192,.076],[.224,.01],[.226,-.072]]
+let curve=new T.CatmullRomCurve3(archPath.map(([x,y])=>V(x,y,0)))
+sheet(cluster,dash,56,16,(u,t)=>{
+ let a=curve.getPoint(u);return [a.x*(1.022+.102*t),a.y+.018-.145*t*t,-.297*t+.115]
+})
+line(cluster,cap,archPath.map(([x,y])=>[x*1.022,y+.018,.115]),.009)
+box(cluster,black,0,-.098,.019,.423,.016,.03,.007)
+const needles=[]
+for(let s of sides){
+ let x=s*.116
+ let map=texture(512,512,c=>{
+ let grad=c.createRadialGradient(256,256,40,256,256,256);grad.addColorStop(0,'#26282b');grad.addColorStop(.85,'#101215');grad.addColorStop(1,'#060708')
+ c.fillStyle=grad;c.fillRect(0,0,512,512);c.translate(256,256);c.textAlign='center'
+ for(let i=0;i<=100;i++){
+  let a=2.3+i*.048;c.fillStyle=s<0&&i>79?'#ec5438':'#edf1ee'
+  c.save();c.rotate(a);c.fillRect(i%10?212:191,-2,i%10?16:37,i%10?3:6);c.restore()
+  if(!(i%10)){c.font='bold 34px Arial';c.fillText(s>0?i*2:i*.05,160*Math.cos(a),160*Math.sin(a)+11)}
+ }
+ c.fillStyle='#ced3d5';c.font='21px Arial';c.fillText(s>0?'км/ч':'×1000 об/мин',0,94)
+ })
+ mesh(cluster,new T.CircleGeometry(.079,64),new T.MeshBasicMaterial({map}),x,0,.026)
+ ring(cluster,trimGrey,x,0,.028,.08,.003)
+ let needle=group(cluster,x,0,.03);needles.push(needle)
+ box(needle,new T.MeshBasicMaterial({color:0xff492b}),.029,0,0,.082,.0026,.001)
+ cyl(cluster,satin,x,0,.036,.012,.008,'z')
+}
+for(let j=-2;j<=2;j++)box(cluster,j==0?yellow:red,j*.012,.078,.026,.008,.004,.003)
+// Three-spoke steering wheel and horn pad.
+let steering=group(car,-.505,1.265,-1.804);steering.rotation.x=-.455
+let rim=group(steering)
+bar(car,dash,[-.505,1.265,-1.804],[-.505,1.247,-2.055],.071)
+ring(rim,black,0,0,0,.199,.0185)
+ring(rim,grey,0,0,.009,.183,.0013)
+for(let s of sides){
+ let spoke=[ [.055,.048],[.185,.06],[.199,.035],[.191,-.012],[.107,-.008],[.05,-.04] ]
+ panelShape(rim,dash,spoke.map(([x,y])=>[x*s,y]),-.024,.036,.009)
+ panelShape(rim,dash,[[.022,-.047],[.07,-.04],[.129,-.16],[.09,-.181]].map(([x,y])=>[x*s,y]),-.018,.033,.007)
+ box(rim,satin,s*.135,.024,.017,.065,.048,.011,.005)
+ for(let j of [-1,0,1]){
+ box(rim,black,s*.135+j*.019,.024,.023,.017,.039,.006,.003)
+ label(rim,j==0?'●':j>0?'+':'–',s*.135+j*.019,.024,.027,.012,.01,0,'#15171a')
+ }
+ bar(car,satin,[-.505,1.32,-1.918],[-.505+s*.24,1.366,-1.854],.011)
+ bar(car,dark,[-.505+s*.174,1.354,-1.87],[-.505+s*.24,1.366,-1.854],.018)
+ for(let j=0;j<3;j++)cyl(car,grey,-.505+s*(.214+j*.009),1.364,-1.858,.019,.002,'x')
+}
+panelShape(rim,dark,[[-.081,.061],[.081,.061],[.088,.03],[.071,-.042],[.037,-.067],[-.037,-.067],[-.071,-.042],[-.088,.03]],-.006,.039,.019)
+emblem(rim,.014,.055,.31,0)
+label(rim,'AIRBAG',0,-.04,.053,.048,.008,0,'#21252a','#77797a')
 
 let beams=[]
 for(let s of sides){let l=put(car,new T.SpotLight(0xffefd0,0,36,.48,.56),.77*s,1.14,-3);l.target=group(car,s*2,.1,-14);beams.push(l)}
@@ -512,11 +610,9 @@ const grain=texture(256,256,(c,w,h)=>{
 })
 grain.wrapT=grain.wrapS=T.RepeatWrapping;grain.repeat.set(3,3)
 let leather=mat(0x181b1e,.57,.07,{bumpMap:grain,bumpScale:.0012})
-box(car,leather,-.505,1.507,-1.978,.531,.239,.159,.079)
-line(car,leather,[[-.754,1.444,-1.859],[-.747,1.556,-1.859],[-.671,1.617,-1.86],[-.505,1.631,-1.86],[-.313,1.613,-1.86],[-.262,1.544,-1.859],[-.254,1.444,-1.859]],.012)
 let display=document.createElement('canvas');display.width=192;display.height=320
 let panel=new T.CanvasTexture(display);panel.colorSpace=T.SRGBColorSpace
-mesh(car,new T.PlaneGeometry(.073,.123),new T.MeshBasicMaterial({map:panel}),-.505,1.508,-1.86)
+mesh(car,new T.PlaneGeometry(.056,.087),new T.MeshBasicMaterial({map:panel}),-.505,1.492,-1.941)
 let mirrorTime=-500;let prev=''
 function instrument(){
  let km=Math.round(Math.abs(v)*3.6),value=[km,ign,lights,v<0].join()
@@ -524,71 +620,214 @@ function instrument(){
  prev=value
  let c=display.getContext('2d');c.fillStyle='#080d11';c.fillRect(0,0,192,320)
  if(ign){
- c.fillStyle='#142c40';c.fillRect(0,38,192,147)
- c.textAlign='center';c.font='bold 27px Arial';c.fillStyle='#c1e6ff';c.fillText(' +14°C     '+(v<0?'R':km?'D':'N'),93,28)
+ c.fillStyle='#093c29';c.fillRect(0,38,192,147)
+ c.textAlign='center';c.font='bold 27px Arial';c.fillStyle='#99efa5';c.fillText(' +14°C     '+(v<0?'R':km?'D':'N'),93,28)
  c.fillStyle='white';c.font='bold 100px Arial';c.fillText(km,96,134)
  c.font='23px Arial';c.fillText('км/ч',96,169)
  c.font='bold 24px Arial';c.fillText('048 392 км',96,299)
- for(let i=0;i<12;i++){c.fillStyle=i<8?'#6fc4ef':'#374554';c.fillRect(12+i*14,208,10,19)}
+ for(let i=0;i<12;i++){c.fillStyle=i<8?'#9cde8b':'#374554';c.fillRect(12+i*14,208,10,19)}
  c.font='20px Arial';c.fillStyle=lights?'#88f58c':'#bad7ed';c.fillText(lights?'БЛИЖНИЙ':'ДИЗЕЛЬ',96,259)
  }
  panel.needsUpdate=true
 }
-for(let x of [-.637,-.373]){
- ring(car,alloy,x,1.509,-1.871,.091,.0034)
- cyl(car,satin,x,1.509,-1.865,.014,.017,'z')
- cyl(car,alloy,x,1.509,-1.853,.007,.01,'z')
-}
-for(let x of [-.836,-.186,.186,.836]){
- ring(car,bright,x,1.366,-1.891,.061,.005)
- ring(car,satin,x,1.366,-1.891,.051,.006)
- cyl(car,seal,x,1.366,-1.907,.054,.021,'z')
- for(let j=0;j<7;j++){
- let t=2*pi*j/7
- let vane=box(car,grey,x+.027*Math.cos(t),1.366+.027*Math.sin(t),-1.889,.047,.006,.014,.002)
- vane.rotation.z=t+.33
+const plastic=mat(0x484b4f,.71,.04,{bumpMap:grain,bumpScale:.00052})
+dash.bumpMap=grain;dash.bumpScale=.0004
+cap.bumpMap=grain;cap.bumpScale=.00036
+bumper.bumpMap=grain;bumper.bumpScale=.00032
+box(car,plastic,0,1.281,-1.994,.483,.406,.224,.046)
+box(car,trimGrey,0,1.299,-1.888,.265,.359,.032,.016)
+box(car,satin,0,1.308,-1.866,.249,.335,.021,.01)
+for(let x of [-.816,-.183,.183,.816]){
+ let z=Math.abs(x)>.3?-1.893:-1.873
+ let y=Math.abs(x)>.3?1.38:1.393
+ cyl(car,seal,x,y,z,.049,.021,'z')
+ ring(car,bright,x,y,z+.012,.05,.0045)
+ ring(car,satin,x,y,z+.013,.044,.0025)
+ for(let j=-2;j<=2;j++)box(car,grey,x,y+j*.015,z+.013,2*Math.sqrt(.043**2-(.015*j)**2),.004,.011,.002).rotation.x=.17
+ box(car,trimGrey,x,y,z+.019,.039,.005,.01,.002)
+ if(Math.abs(x)<.3){
+  cyl(car,seal,x,1.261,-1.881,.048,.016,'z')
+  ring(car,dash,x,1.261,-1.867,.047,.004)
+  box(car,satin,x,1.243,-1.866,.081,.013,.024,.006)
+  cyl(car,grey,x,1.163,-1.883,.032,.011,'z')
  }
- cyl(car,bright,x,1.366,-1.882,.014,.018,'z')
- cyl(car,satin,x,1.366,-1.871,.011,.006,'z')
 }
-for(let j of [-1,0,1]){
- let x=j*.071
- cyl(car,seal,x,1.194,-1.846,.031,.033,'z')
- ring(car,alloy,x,1.194,-1.827,.026,.002)
- box(car,white,x,1.213,-1.827,.003,.009,.003)
- for(let i=-5;i<=5;i++){let t=i*.43;box(car,i<0&&j==0?0x4ab6ee:i>0&&j==0?red:steel,x+.032*Math.sin(t),1.194+.032*Math.cos(t),-1.859,.002,.004,.002).rotation.z=-t}
-}
-for(let i=-2;i<=2;i++){let x=i*.042;box(car,i?grey:red,x,1.263,-1.855,.039,.025,.02,.004)}
-label(car,'△',0,1.263,-1.844,.023,.016,0,'#a1281d')
+const radio=texture(512,288,c=>{
+ c.fillStyle='#111c21';c.fillRect(0,0,512,288)
+ c.fillStyle='#57636b';c.fillRect(10,48,491,2)
+ c.fillStyle='#fafafa';c.font='26px Arial';c.fillText('FM1',22,34);c.fillText('08:42',423,34)
+ c.font='65px Arial';c.fillText('101.4',136,148);c.font='22px Arial';c.fillText('MHz',323,148)
+ for(let i=0;i<55;i++){c.fillStyle=i==27?'#ffa135':'#8ba0ab';c.fillRect(15+i*9,185,3,i==27?39:i%5?10:21)}
+ c.fillStyle='#afc6ce';c.font='24px Arial';c.fillText('РАДИО       МЕДИА       ТЕЛЕФОН',45,266)
+})
+mesh(car,new T.PlaneGeometry(.178,.102),new T.MeshBasicMaterial({map:radio}),0,1.402,-1.85)
 for(let s of sides){
- bar(car,satin,[-.505,1.318,-1.893],[-.505+s*.227,1.37,-1.837],.012)
- bar(car,leather,[-.505+s*.183,1.358,-1.85],[-.505+s*.253,1.377,-1.83],.019)
- let button=group(rim,s*.127,-.009,.013)
- box(button,satin,0,0,0,.063,.071,.027,.012)
- for(let j of [-1,1]){box(button,seal,0,j*.015,.014,.048,.025,.011,.005);label(button,j>0?'+':'−',0,j*.015,.02,.017,.012,0,'#16191b')}
- line(rim,alloy,[[s*.181,.025,.012],[s*.14,.037,.021],[s*.095,.027,.022],[s*.044,-.056,.022],[s*.013,-.181,.013]],.004)
+ for(let j=0;j<3;j++){
+ box(car,dark,s*.105,1.445-j*.026,-1.85,.024,.023,.009,.003)
+ label(car,[s>0?'1':'FM',s>0?'2':'BT',s>0?'3':'SD'][j],s*.105,1.445-j*.026,-1.844,.017,.009,0,'#1c2023')
+ }
+ cyl(car,black,s*.105,1.361,-1.843,.013,.016,'z')
+ ring(car,alloy,s*.105,1.361,-1.833,.011,.001)
 }
-box(rim,leather,0,0,.013,.176,.139,.068,.033)
-cyl(rim,bright,0,0,.049,.024,.006,'z')
-cyl(rim,satin,0,0,.054,.021,.005,'z')
-for(let s of sides)bar(rim,bright,[s*.017,-.007,.059],[0,.008,.059],.003)
-ring(rim,grey,0,0,.009,.184,.0015)
+for(let j=-4;j<=4;j++){
+ box(car,j?grey:red,j*.026,1.318,-1.85,.024,.024,.014,.003)
+ if(Math.abs(j)<3)label(car,['A/C','▤','△','↻','☼'][j+2],j*.026,1.318,-1.841,.018,.012,0,j?'#292d31':'#a12d29')
+}
+for(let j=-1;j<=1;j++){
+ let x=j*.077
+ cyl(car,black,x,1.255,-1.846,.03,.023,'z')
+ ring(car,trimGrey,x,1.255,-1.831,.027,.002)
+ cyl(car,dash,x,1.255,-1.83,.023,.013,'z')
+ box(car,white,x,1.27,-1.822,.002,.011,.002)
+ for(let i=-6;i<=6;i++){let t=i*.38;box(car,j<0?i<0?0x3c96d4:red:steel,x+.033*Math.sin(t),1.255+.033*Math.cos(t),-1.853,.004,.006,.003).rotation.z=-t}
+}
+box(car,seal,0,1.176,-1.852,.154,.052,.006,.003)
+for(let s of sides)cyl(car,grey,s*.102,1.176,-1.844,.017,.019,'z')
+box(car,dash,0,1.029,-1.99,.471,.208,.273,.041)
+box(car,seal,.108,1.038,-1.848,.186,.114,.018,.009)
+box(car,cap,.108,1.038,-1.837,.178,.105,.015,.007)
+box(car,black,.108,1.071,-1.827,.054,.009,.007,.003)
+box(car,satin,-.104,1.032,-1.845,.195,.162,.083,.037)
+let boot=group(car,-.104,1.034,-1.821);boot.rotation.x=-.682
+for(let j=0;j<7;j++){
+ let r=.084-j*.009
+ let o=ellipse(boot,leather,0,0,j*.015,r,r*.79,.025);o.rotation.z=j*.41
+}
+bar(car,satin,[-.104,1.053,-1.8],[-.103,1.174,-1.664],.02)
+ellipse(car,leather,-.103,1.172,-1.668,.034,.047,.039)
+let knob=group(car,-.103,1.196,-1.641);knob.rotation.x=-.77
+cyl(knob,trimGrey,0,0,0,.026,.008,'z')
+let gears=texture(160,160,c=>{c.fillStyle='#222628';c.fillRect(0,0,160,160);c.fillStyle='#eee';c.font='bold 27px Arial';c.fillText('1   3   5',27,51);c.fillText('2   4   R',27,129);c.fillRect(35,77,91,4);for(let i=0;i<3;i++)c.fillRect(34+i*45,56,4,43)})
+mesh(knob,new T.CircleGeometry(.024,32),mat(0xffffff,.48,0,{map:gears}),0,0,.005)
+box(car,seal,.486,1.363,-1.974,.437,.151,.039,.019)
+box(car,cap,.486,1.297,-1.932,.43,.021,.078,.01)
+box(car,footwell,.49,1.184,-1.964,.471,.146,.027,.013)
+box(car,dash,.49,1.184,-1.951,.46,.137,.029,.014)
+box(car,black,.49,1.216,-1.933,.097,.022,.012,.005)
+box(car,black,-.505,.853,-1.76,.655,.018,.583,.009)
+for(let j=0;j<24;j++)box(car,footwell,-.804+j*.026,.866,-1.76,.008,.009,.538,.003)
+for(let j=0;j<20;j++)box(car,footwell,.31+j*.026,.866,-1.76,.009,.009,.538,.003)
+let pedals=[]
+for(let x of [-.678,-.502,-.37]){
+ let p=group(car,x,1.086,-2.015);pedals.push(p)
+ bar(p,grey,[0,0,0],[0,-.153,.076],.011)
+ box(p,seal,0,-.153,.076,.067,.088,.024,.009)
+ for(let i=-3;i<=3;i++)box(p,dark,0,-.153+i*.01,.09,.056,.004,.005)
+}
+for(let s of sides){
+ box(car,cap,s*.439,2.139,-1.953,.626,.148,.037,.017).rotation.x=.13
+ let d=doors[s>0?1:0]
+ box(d,satin,s*.288,1.577,.15,.225,.019,.019,.009).rotation.y=-s*.19
+}
+box(car,dash,0,2.096,-1.991,.24,.082,.038,.019)
+box(car,steel,0,2.096,-1.97,.222,.066,.007,.003)
 
-const person=group(S),jacket=mat(0x243748),jeans=mat(0x354655),skin=mat(0xca8863),body=box(person,jacket,0,1.265,.043,.433,.538,.277,.118),limbs=[]
-box(person,black,0,1.057,0,.44,.066,.275,.03)
-function segment(m,r){let o=mesh(person,new T.CapsuleGeometry(r,1,6,12),m);return (a,b)=>{let d=b.clone().sub(a);o.position.copy(a).lerp(b,.5);o.scale.y=d.length()/(1+r);o.quaternion.setFromUnitVectors(V(0,1,0),d.normalize())}}
+// Body in eye-relative coordinates. The steering rim provides both grip targets.
+const person=group(S),limbs=[]
+const weave=texture(256,256,(c,w,h)=>{
+ c.fillStyle='#b9b9b9';c.fillRect(0,0,w,h)
+ for(let j=0;j<h;j+=3)for(let i=0;i<w;i+=4){let a=130+rnd()*116;c.fillStyle='rgb('+a+','+a+','+a+')';c.fillRect((i+j)%256,j,3,2)}
+})
+weave.wrapS=weave.wrapT=T.RepeatWrapping;weave.repeat.set(3,3)
+const fabric=color=>mat(color,.94,0,{map:weave,bumpMap:weave,bumpScale:.00025})
+const upholstery=fabric(0x606468)
 for(let s of sides){
- let upper=segment(jacket,.075),lower=segment(jacket,.061),thigh=segment(jeans,.098),calf=segment(jeans,.079)
- let palm=group(person),boot=box(person,black,0,0,0,.146,.142,.294,.048)
- box(palm,skin,0,0,0,.081,.099,.063,.029)
- for(let i=0;i<4;i++)box(palm,skin,-s*.029,i*.021-.032,-.023,.053,.019,.049,.009)
- box(palm,skin,-s*.043,.025,.023,.049,.032,.039,.015)
+ let seat=group(car,s*.51,0,-1.44)
+ box(seat,upholstery,0,1.105,0,.38,.068,.493,.033)
+ box(seat,upholstery,0,1.397,.163,.372,.696,.069,.034).rotation.x=.12
+ for(let j of sides){
+  box(seat,dark,j*.224,1.102,0,.105,.099,.49,.048)
+  bar(seat,steel,[j*.078,1.685,.268],[j*.078,1.818,.268],.008)
+  line(seat,grey,[[j*.179,1.126,-.23],[j*.179,1.143,-.138],[j*.179,1.143,.142]],.002)
+ }
+ box(seat,seal,-s*.286,1.116,.056,.045,.099,.068,.012)
+ box(seat,red,-s*.286,1.168,.056,.036,.012,.057,.006)
+ box(car,seal,s*.862,1.555,-1.064,.057,.694,.012)
+ box(car,satin,s*.862,1.882,-1.064,.084,.093,.037,.015)
+}
+
+const jacket=fabric(0x374454),seam=fabric(0x667588),jeans=fabric(0x455b72),knit=fabric(0x25292e)
+const skin=mat(0xc7825c,.69),nail=mat(0xe1aa8d,.51),tread=mat(0x222326,.82),hide=mat(0x503b30,.65)
+box(person,jacket,0,1.235,.067,.404,.506,.258,.115)
+box(person,knit,0,1.032,.053,.404,.073,.253,.034)
+box(person,seal,0,1.237,-.064,.018,.427,.008,.003)
+box(person,alloy,0,1.394,-.072,.013,.047,.006,.003)
+box(person,jeans,0,.982,.033,.365,.148,.221,.069)
+for(let s of sides)line(person,seam,[[s*.069,1.138,-.061],[s*.128,1.181,-.059],[s*.176,1.238,-.027]],.003)
+function limbSegment(m,profile){
+ const p=group(person)
+ const g=new T.LatheGeometry(profile.map(([r,y])=>new T.Vector2(r,y)),28)
+ const o=mesh(p,g,m);o.material.side=T.DoubleSide
+ return {p,move(a,b){
+  let d=b.clone().sub(a);p.position.copy(a);p.scale.y=d.length()
+  p.quaternion.setFromUnitVectors(V(0,1,0),d.normalize())
+ }}
+}
+function handModel(s,gripping){
+ let p=group(person)
+ p.scale.x=s
+ if(gripping){
+  ellipse(p,skin,.019,-.012,.035,.028,.054,.03).rotation.z=-.22
+  ellipse(p,skin,.002,.013,.037,.03,.032,.024)
+  for(let i=0;i<4;i++){
+   let y=.031-i*.021,l=1-i*.045
+   ellipse(p,skin,.033,y,.021,.015,.013,.022)
+   line(p,skin,[[.031,y,.03],[.038*l,y,.006],[.029*l,y,-.021],[.005,y-.002,-.032],[-.012,y,-.022]],.0107*l)
+   ellipse(p,nail,-.013,y,-.024,.004,.006,.007)
+  }
+  line(p,skin,[[.013,-.012,.043],[-.009,.007,.039],[-.028,.028,.027],[-.026,.046,.006]],.014)
+  ellipse(p,skin,-.026,.046,.006,.013,.014,.013)
+  ellipse(p,nail,-.031,.049,.015,.008,.009,.003)
+ }else{
+  ellipse(p,skin,0,-.029,0,.024,.052,.044)
+  for(let j=0;j<4;j++){
+   let z=(j-1.5)*.021,l=[.126,.138,.131,.117][j]
+   line(p,skin,[[0,-.053,z],[-.006,-.094,z],[-.028,-l,z]],.01)
+   ellipse(p,skin,-.028,-l,z,.01,.011,.01)
+  }
+  line(p,skin,[[0,-.013,-.027],[-.018,-.042,-.051],[-.04,-.075,-.056]],.013)
+ }
+ return p
+}
+for(let s of sides){
+ let upper=limbSegment(jacket,[[.006,-.11],[.053,-.035],[.072,.15],[.066,.74],[.071,.81],[.062,.89],[.064,.97],[.048,1.07],[0,1.14]])
+ let fore=limbSegment(jacket,[[0,-.135],[.048,-.07],[.061,.014],[.064,.128],[.058,.27],[.062,.33],[.055,.4],[.056,.57],[.052,.68],[.057,.72],[.049,.77],[.048,.818],[.038,.84],[0,.85]])
+ let thigh=limbSegment(jeans,[[0,-.11],[.083,-.03],[.096,.18],[.091,.39],[.078,.8],[.082,.854],[.078,.936],[.07,1.04],[.041,1.12],[0,1.16]])
+ let calf=limbSegment(jeans,[[.015,-.11],[.069,-.04],[.074,.12],[.065,.16],[.073,.22],[.071,.42],[.06,.77],[.065,.8],[.058,.86],[.062,.94],[.059,1.01],[0,1.05]])
+ for(let part of [thigh,calf])line(part.p,seam,[[s*.071,.02,0],[s*(part==thigh?.094:.072),.27,0],[s*(part==thigh?.079:.062),.82,0],[s*.061,.99,0]],.0019)
+ cyl(fore.p,knit,0,.845,0,.046,.114)
+ cyl(fore.p,skin,0,.965,0,.035,.19)
+ for(let j=0;j<4;j++)cyl(fore.p,j==0?seam:knit,0,.802+j*.027,0,.047,.008)
+ const watch=group(person)
+ if(s<0){
+  cyl(watch,seal,0,0,0,.039,.025)
+  box(watch,alloy,0,0,.037,.046,.048,.009,.004)
+  box(watch,black,0,0,.043,.043,.046,.007,.003)
+  label(watch,'08 42',0,0,.047,.037,.017,0,'#091211','#aef0c8')
+ }
+ const grip=handModel(s,true),rest=handModel(s,false)
+ let shoe=group(person)
+ box(shoe,tread,0,-.056,-.053,.129,.045,.281,.021)
+ box(shoe,hide,0,-.01,-.05,.125,.095,.266,.046)
+ box(shoe,leather,0,-.01,-.127,.128,.081,.113,.039)
+ box(shoe,hide,0,.035,.001,.131,.144,.139,.054)
+ for(let j=0;j<5;j++)for(let q of sides)bar(shoe,black,[.039*q,.044+j*.011,-.107+j*.013],[-.037*q,.056+j*.011,-.093+j*.013],.0032)
  limbs.push(t=>{
- let hip=V(s*.116,1.03,0),knee=inside?V(s*.154,.994,-.413):V(s*.124,.572,-.055+t*.149),foot=inside?V(s*.148,.746,-.548):V(s*.132,.081+Math.max(0,Math.sin(phase+pi*(s<0)))*stride*.105,t*.304)
- thigh(hip,knee);calf(knee,foot);boot.position.copy(foot);boot.position.z-=.054
- let shoulder=V(s*.222,1.491,0),elbow=inside?V(s*.277,1.15,-.167):V(s*.289,1.173,-.043-t*.09)
- let hand=inside?V(s*.187,.067,.018).applyAxisAngle(V(0,0,1),rim.rotation.z).applyAxisAngle(V(1,0,0),steering.rotation.x).add(V(0,1.165,-.472)):V(s*.268,.914,-.175-t*.235)
- upper(shoulder,elbow);lower(elbow,hand);palm.position.copy(hand);palm.rotation.set(inside?steering.rotation.x:0,0,inside?rim.rotation.z+s*.348:0,"XYZ")
+ let hip=V(s*.106,inside?1.054:.978,.015)
+ let knee=inside?V(s*.135,1.029,-.355):V(s*.112,.55,-.024+t*.157)
+ let foot=inside?V(s<0?-.165:keys.Space?.004:.139,.826,-.467):V(s*.124,.084+Math.max(0,Math.sin(phase+pi*(s<0)))*stride*.117,t*.296)
+ thigh.move(hip,knee);calf.move(knee,foot);shoe.position.copy(foot);shoe.rotation.set(inside?-.26+(s>0&&keys.KeyW?.17:0):0,-s*.071,0)
+ let shoulder=V(s*.203,1.419,.095),elbow=inside?V(s*.258,1.073,-.123):V(s*.254,1.162,-.042-t*.104)
+ let local=V(s*.188,.065,0),hand=inside?person.worldToLocal(rim.localToWorld(local)):V(s*.237,.927,-.181-t*.21)
+ grip.visible=inside;rest.visible=!inside;rest.position.copy(hand)
+ grip.position.copy(hand);grip.rotation.set(steering.rotation.x,0,rim.rotation.z+s*.331,'XYZ')
+ let wrist=inside?V(.012*s,-.035,.051).applyEuler(grip.rotation).add(hand):hand
+ upper.move(shoulder,elbow);fore.move(elbow,wrist)
+ if(s<0){
+ watch.position.copy(elbow).lerp(wrist,.945)
+ watch.quaternion.copy(fore.p.quaternion)
+ if(inside)watch.rotateY(-.32)
+ }
  })
 }
 const keys={},walker=V(-3.85,0,-5.91),ui=document.querySelector('footer'),hint=document.querySelector('#use'),speed=document.querySelector('#speed'),canvas=R.domElement
@@ -649,8 +888,8 @@ function frame(now){
  for(let i=0;i<2;i++){doors[i].rotation.y=T.MathUtils.damp(doors[i].rotation.y,sides[i]*1.14*open[i],8,dt);rear[i].rotation.y=T.MathUtils.damp(rear[i].rotation.y,-sides[i]*1.69*open[2],8,dt);beams[i].intensity=lights?145:0}
  lamp.emissive.setHex(lights?0xffefcf:0);red.emissive.setHex(keys.Space?0xff1100:0)
  needles[0].rotation.z=-2.3-(ign?.8+Math.abs(v)*.205:0);needles[1].rotation.z=-2.3-Math.abs(v)*.0864
- instrument();rim.rotation.z=turn*1.35;limbs.forEach((f,i)=>f(sides[i]*stride*Math.cos(phase)))
- C.position.copy(person.localToWorld(inside?V(0,1.635,-.037):V(0,1.72,-.132)))
+ pedals[1].rotation.x=keys.Space?.17:0;pedals[2].rotation.x=go?.125:0;instrument();rim.rotation.z=turn*1.35;limbs.forEach((f,i)=>f(sides[i]*stride*Math.cos(phase)))
+ C.position.copy(person.localToWorld(inside?V(0,1.644,-.019):V(0,1.72,-.131-.089*Math.max(0,-pitch-.45))))
  let fov=inside?75:58;if(C.fov!==fov){C.fov=fov;C.updateProjectionMatrix()}
  win.material.opacity=inside?.107:.52;glass.opacity=inside?.15:.49;C.rotation.set(pitch,yaw+(inside?car.rotation.y:0),0,'YXZ')
  sky.position.copy(C.position);sun.target.position.copy(car.position);sun.position.copy(car.position).add(V(-10,9,-8))
