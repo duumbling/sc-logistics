@@ -777,6 +777,125 @@ for(let s of sides){
  }
  })
 }
+
+// Fine-scale manufactured details: seams, fasteners, seals, hinges and tread.
+const detailChrome=mat(0x899297,.27,.82),detailBlack=mat(0x171a1c,.83,.03),rubberSeal=mat(0x25282a,.91),detailPaint=mat(0xd8d9d5,.31,.36);
+function tubePath(parent,points,radius,material,segments=32){
+ const curve=new T.CatmullRomCurve3(points.map(p=>V(...p)));
+ return mesh(parent,new T.TubeGeometry(curve,segments,radius,8,false),material);
+}
+function bolt(parent,x,y,z,r=.012){
+ cyl(parent,detailChrome,x,y,z,r,.009,'z',12);
+ box(parent,detailBlack,x,y,z+.006,r*1.1,.002,.002,.001);
+}
+function seamLine(parent,points,r=.003){return tubePath(parent,points,r,rubberSeal,24)}
+// Front fascia: recessed grille mesh, individual vertical vanes and perimeter seal.
+box(car,detailBlack,0,.76,-3.057,1.12,.294,.035,.025);
+box(car,detailPaint,0,.923,-3.035,1.2,.045,.045,.012);
+for(let i=0;i<17;i++){
+ const x=-.505+i*.063;
+ box(car,detailChrome,x,.765,-3.081,.012,.235,.012,.004);
+}
+for(let s of sides){
+ // Headlamp lens bezels, reflector bowls and separate indicator chamber.
+ let hx=s*.786;
+ box(car,detailBlack,hx,.934,-3.044,.355,.258,.066,.048);
+ box(car,detailChrome,hx,.934,-3.083,.328,.229,.018,.036);
+ box(car,glass,hx,.934,-3.096,.304,.205,.012,.029);
+ cyl(car,detailChrome,hx-s*.073,.94,-3.111,.067,.012,'z',32);
+ cyl(car,white,hx-s*.073,.94,-3.12,.051,.009,'z',32);
+ box(car,0xffa52c,hx+s*.104,.89,-3.113,.067,.095,.012,.012);
+ // Front wing edge seam and wheel arch lip.
+ seamLine(car,[[s*1.04,.55,-2.91],[s*1.064,.83,-2.75],[s*1.069,1.08,-2.48],[s*1.066,1.17,-2.22]],.004);
+ // Door shut-line, hinges, striker and handle surround.
+ for(let z of [-2.05,-1.23]){
+  box(car,detailBlack,s*.996,1.63,z,.019,.13,.062,.007);
+  box(car,detailChrome,s*1.009,1.63,z,.012,.092,.032,.005);
+  bolt(car,s*1.018,1.60,z-.012,.009);bolt(car,s*1.018,1.66,z+.012,.009);
+ }
+ box(car,detailBlack,s*1.012,1.31,-.88,.027,.039,.19,.012);
+ box(car,detailChrome,s*1.03,1.31,-.88,.012,.018,.145,.006);
+ // Step perforations and anti-slip ribs.
+ for(let j=0;j<7;j++)box(car,detailChrome,s*.89,.473,-.43+j*.18,.12,.008,.012,.003);
+ // Mirror gasket and mirror pivot.
+ cyl(car,detailBlack,s*1.05,1.86,-1.79,.047,.09,'x',24);
+ cyl(car,detailChrome,s*1.102,1.86,-1.79,.026,.014,'x',24);
+ // Cargo body corner posts, panel seams, hinge leaves and lock rod brackets.
+ for(let z of [-.68,3.43]){
+  box(car,detailChrome,s*1.105,1.96,z,.022,2.02,.024,.006);
+  for(let y of [.99,1.35,2.55,2.91])bolt(car,s*1.119,y,z,.009);
+ }
+ for(let z of [-.49,.18,.85,1.52,2.19,2.86]){
+  seamLine(car,[[s*1.112,1.04,z],[s*1.112,1.96,z],[s*1.112,2.88,z]],.0022);
+ }
+ // Rear door vertical locking bars and cam keepers.
+ for(let z of [3.56]){
+  cyl(car,detailChrome,s*.49,1.96,z,.018,1.66,'y',16);
+  for(let y of [1.18,1.95,2.73]){
+   box(car,detailBlack,s*.49,y,z+.023,.09,.11,.045,.012);
+   bolt(car,s*.49,y,z+.05,.012);
+  }
+  box(car,detailChrome,s*.49,1.96,z+.04,.07,.29,.025,.01);
+ }
+}
+// Windscreen rubber gasket and wiper blades, mounted outside the glass.
+seamLine(car,[[-.91,2.04,-2.21],[-.65,2.17,-2.22],[0,2.2,-2.23],[.65,2.17,-2.22],[.91,2.04,-2.21]],.014);
+for(let s of sides){
+ bar(car,detailBlack,[s*.18,1.93,-2.26],[s*.68,2.02,-2.245],.012);
+ bar(car,detailChrome,[s*.68,2.02,-2.245],[s*.82,2.045,-2.23],.006);
+}
+// Cabin: stitching and molded trim on seats, seat-belt webbing and latch receivers.
+for(let s of sides){
+ const x=s*.51;
+ seamLine(car,[[x-.21,1.12,-1.20],[x-.22,1.39,-1.205],[x-.17,1.69,-1.205],[x,1.76,-1.205],[x+.17,1.69,-1.205],[x+.22,1.39,-1.205],[x+.21,1.12,-1.20]],.0024);
+ for(let j=0;j<5;j++){
+  const yy=1.22+j*.085;
+  seamLine(car,[[x-.205,yy,-1.204],[x,yy+.012,-1.207],[x+.205,yy,-1.204]],.0018);
+ }
+ box(car,detailBlack,s*.89,1.05,-1.15,.034,.25,.034,.012);
+ box(car,red,s*.89,.93,-1.15,.045,.06,.044,.009);
+ // Dashboard vent inner vanes and adjustment tabs.
+ for(let q=0;q<5;q++)box(car,detailChrome,s*.69+q*.032,1.474,-1.942,.004,.079,.009,.002);
+}
+// Instrument cluster bezel screws, indicator tell-tales and stalk collars.
+for(let s of sides){
+ for(let x of [-.69,-.38]){
+  bolt(car,x,1.59,-1.896,.008);
+ }
+}
+for(let q=0;q<4;q++){
+ const x=-.11+q*.073;
+ box(car,q===0?0x3a9dce:q===1?0x8bc56a:q===2?0xf0bd54:0xd9e1e4,x,1.57,-1.888,.018,.009,.003,.001);
+}
+// Steering-wheel leather seam and thumb rests.
+for(let s of sides){
+ for(let q=0;q<18;q++){
+  const a=(q/18)*Math.PI*2;
+  const x=Math.sin(a)*.196,y=Math.cos(a)*.196;
+  box(rim,detailChrome,x,y,.018,.004,.012,.004,.001).rotation.z=-a;
+ }
+}
+// Hardware around wheels: lug nuts, hub cap recesses, valve stems and mudflap texture.
+for(const {wheel,a,f} of wheels){
+ cyl(a,detailBlack,0,0,0,.123,.018,'x',48);
+ cyl(a,detailChrome,0,0,0,.087,.021,'x',32);
+ for(let q=0;q<8;q++){
+  const ang=q*Math.PI/4;
+  cyl(a,detailChrome,.146,Math.cos(ang)*.171,Math.sin(ang)*.171,.012,.018,'x',12);
+ }
+ bar(a,detailChrome,[.146,-.19,-.12],[.146,-.22,-.12],.004);
+ box(car,detailBlack,a.position.x*1.02,.16,a.position.z+.32,.26,.27,.025,.01);
+ for(let q=0;q<5;q++)box(car,detailChrome,a.position.x*1.02,.055+q*.035,a.position.z+.337,.20,.004,.008,.002);
+}
+// Chassis visible under the box: rails, cross-members, tank straps and exhaust.
+for(let s of sides){
+ box(car,detailBlack,s*.56,.49,.95,.12,.17,4.7,.025);
+ for(let z of [-.8,.15,1.1,2.05,2.95])box(car,detailChrome,s*.56,.43,z,.13,.025,.08,.008);
+}
+box(car,detailBlack,.72,.36,.25,.29,.34,.86,.04);
+for(let z of [-.08,.48])box(car,detailChrome,.72,.36,z,.31,.018,.035,.006);
+tubePath(car,[[.83,.3,-.25],[.9,.27,-.55],[.9,.27,-1.0],[.75,.28,-1.3]],.026,detailChrome,36);
+
 const keys={},walker=V(-3.85,0,-5.91),ui=document.querySelector('footer'),hint=document.querySelector('#use'),speed=document.querySelector('#speed'),canvas=R.domElement
 let hud=true;let inside=false,ign=false,lights=false,open=[false,false,false],yaw=-2.566,pitch=-.024,v=0,turn=0,phase=0,stride=0,last=performance.now(),active=false
 function near(){
